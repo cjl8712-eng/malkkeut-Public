@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <p class="crumb"><a href="{{ base }}/words/">붙이는 말</a></p>
+  <h1 class="qh">{{ w.label }}</h1>
+  <p class="lead">{{ w.gloss }}. {{ w.lead }}</p>
+</div>
+{% for c in w.checks %}
+<section class="section{{ ' section--first' if loop.first }}">
+  {% if c.when %}<p class="k">{{ c.when }}</p>{% endif %}
+  <h2 class="h2">{{ c.title }}</h2>
+  <p class="lead">찾은 낱말: {{ c.looked }}</p>
+  <div class="fix">
+    <p class="k">이 말을 쓸 때 끝에 붙일 한마디</p>
+    <p class="fix__q"><ins>{{ c.tail }}</ins></p>
+    <div class="actions"><button type="button" class="btn btn--ink" data-copy="{{ c.tail }}">한마디 복사</button></div>
+  </div>
+</section>
+{% endfor %}
+<section class="section">
+  <h2 class="h2">‘{{ w.label }}’{{ w.josa }} 들어간 질문 {{ rows|length }}개</h2>
+  {% include "_rows.html" %}
+  {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+</section>
+{% endblock %}

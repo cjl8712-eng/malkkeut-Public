@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#F3EEDD"/>
+  <rect x="3" y="3" width="58" height="58" fill="none" stroke="#191813" stroke-width="3"/>
+  <text x="32" y="45" text-anchor="middle" font-family="serif" font-size="38" font-weight="700" fill="#191813">말</text>
+  <circle cx="50" cy="47" r="4" fill="#C23B26"/>
+</svg>

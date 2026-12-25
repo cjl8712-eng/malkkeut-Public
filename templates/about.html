@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="prose">
+  <h1 class="qh">세는 법</h1>
+  <p class="lead">AI에게 물건이나 가게를 추천받기 직전에 여는 곳입니다. ‘가성비’라고 붙여 물었는데 값이 하나도 없는 답을 받은 적이 있다면, 질문 끝에 한마디를 더 붙이면 됩니다. 무엇을 붙일지는 AI가 실제로 한 답을 읽고 정했습니다.</p>
+
+  <h2>빠진 것은 어디서 채우나</h2>
+  <p>값은 다나와, 인증과 리콜은 제품안전정보센터, 가게는 네이버 지도로 잇습니다. 말끝이 값을 대신 적지는 않습니다. 값은 날마다 바뀌고, 틀린 값은 없는 것보다 나쁘기 때문입니다.</p>
+
+  <h2>무엇을 읽었나</h2>
+  <p>GenRank.com은 매주 일요일 AI 서비스 {{ meta.panel|length }}곳({{ meta.panel|join(', ') }})에 같은 질문을 던지고 답을 공개합니다. 말끝은 그 API(v2, 한국 지수)에서 질문 문장{% if meta.read_questions %} {{ '{:,}'.format(meta.read_questions) }}개{% endif %}를 읽고, 붙이는 말이 들어 있는 질문 {{ stats.questions }}개를 골라 답 {{ '{:,}'.format(stats.answers) }}개를 셌습니다. 답은 {{ meta.weeks_used|join(', ') }} 주의 것입니다.</p>
+  <p>질문은 말마다 돌아가며 GenRank.com 질문 점수가 높은 것부터 골랐습니다. 같은 물건을 두 가지 말로 물은 질문은 먼저 넣었습니다.</p>
+
+  <h2>어떻게 세나</h2>
+  <p>말마다 답에 꼭 있어야 할 것을 정하고, 아래 낱말이 답에 있는지 찾습니다. 답의 {{ heard_line }}% 이상에 있으면 ‘들었음’, 아니면 ‘흘려들음’입니다. 비어 있거나 실패한 답은 세지 않습니다.</p>
+  <table>
+    <thead><tr><th>붙인 말</th><th>답에서 찾는 것</th></tr></thead>
+    <tbody>{% for c in checks %}<tr><td>{{ c.labels }}</td><td>{{ c.yes }}<br><small>{{ c.looked }}</small></td></tr>{% endfor %}</tbody>
+  </table>
+  {% if review.total %}<p>답 {{ review.total }}개를 사람이 직접 읽고 견줬더니 {{ review.same }}개가 같은 결과였습니다({{ review.date }}).</p>{% endif %}
+
+  <h2>가장 많이 나온 이름</h2>
+  <p>최근 4주 답에서 이름이 나온 횟수를 모두 더해 가장 큰 이름입니다. GenRank.com 순위는 AI 서비스마다 가중치를 둔 점수라서 순서가 다를 수 있습니다. 정확한 순위는 질문마다 달아 둔 GenRank.com 원문에서 확인하세요.</p>
+  <p>이름이 바뀌었다는 표시는 물건이 같고 붙인 말만 다른 두 질문을 견줄 때만 씁니다. ‘레고’와 ‘레고 듀플로’처럼 앞 이름이 같으면 바뀐 것으로 치지 않습니다.</p>
+
+  <h2>모자란 점</h2>
+  <ul>
+    <li>낱말로 찾기 때문에 “가격은 부담 없는 편”처럼 숫자 없이 말한 답은 값이 없는 답으로 셉니다.</li>
+    <li>질문 하나에 답이 많아야 {{ 4 * meta.panel|length }}개라서, 질문 하나의 숫자는 참고만 하세요. 말마다 모은 숫자가 더 믿을 만합니다.</li>
+    <li>내가 쓰는 AI는 다른 답을 할 수 있습니다. 그래서 받은 답을 바로 검사하는 칸을 두었습니다.</li>
+  </ul>
+
+  <h2>쓴 API</h2>
+  <table>
+    <tbody>
+      <tr><td>측정이 끝난 주</td><td><code>/runs</code></td></tr>
+      <tr><td>AI 서비스 이름</td><td><code>/models</code></td></tr>
+      <tr><td>분야 이름</td><td><code>/categories</code></td></tr>
+      <tr><td>질문 문장과 점수</td><td><code>/categories/{key}/questions</code></td></tr>
+      <tr><td>이번 주 답과 이름</td><td><code>/questions/results</code></td></tr>
+      <tr><td>지난 3주 답</td><td><code>/questions/{slug}/results?week=</code></td></tr>
+    </tbody>
+  </table>
+  <p>응답은 주마다 저장해 두고 씁니다. 매주 월요일 아침 새 측정이 끝났는지 보고 다시 받습니다. 받지 못하면 지난 자료를 보여 주고 화면 위에 알립니다. 답 전문은 싣지 않고 짧은 구절만 옮긴 뒤 원문으로 잇습니다.</p>
+
+  <h2>쓴 도구</h2>
+  <ul>
+    <li>코드와 문구 대부분을 AI 도구 Claude와 Pickle로 썼습니다. 만든 사람은 주제를 고르고, 결과를 보며 고칠 곳을 정했습니다.</li>
+    <li>만들 때만 쓰는 것: Python, Jinja2, Pillow, fontTools, brotli. 화면에는 외부 스크립트가 없습니다.</li>
+    <li>글꼴: 나눔명조, Noto Sans KR. 둘 다 SIL Open Font License 1.1.</li>
+    <li>협찬이나 광고는 없습니다.</li>
+  </ul>
+  {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+</div>
+{% endblock %}

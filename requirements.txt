@@ -1,0 +1,6 @@
+# 화면을 만들 때만 쓴다 (Python 3.10 이상)
+Jinja2>=3.1
+Pillow>=10
+fonttools>=4.50
+brotli>=1.1
+# 브라우저 점검과 시연 영상에만 쓴다: pip install playwright && playwright install chromium

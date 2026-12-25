@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="cols">
+<div>
+  <a class="savedbar" id="savedbar" href="#saved" hidden></a>
+
+  <section class="ask" data-board aria-labelledby="one">
+    <h1 class="one" id="one">AI가 흘려듣는 말을 찾아 질문을 고쳐 드립니다.</h1>
+    <p class="line"><button type="button" class="blank" data-open="word" aria-expanded="false" aria-controls="pick">{{ b.phrase }}</button> <button type="button" class="blank" data-open="thing" aria-expanded="false" aria-controls="pick">{{ b.thing }}</button> <span>추천해 줘.</span></p>
+    <div class="pick" id="pick" hidden></div>
+    <p class="state" data-state role="status" hidden></p>
+
+    <div class="said" data-slot="said">
+      <p class="k">AI가 가장 많이 댄 이름</p>
+      <p class="said__n{{ ' said__n--long' if b.name|length > 10 }}">{% if b.was %}<s>{{ b.was }}</s> {% endif %}<a href="{{ b.name_url }}">{{ b.name }}</a></p>
+      <p class="said__c">답 {{ b.trials }}개 가운데 {{ b.mentions }}개{% if b.was %} · <a href="{{ b.pair_url }}">‘{{ b.was_label }}’{{ b.was_ro }} 물으면 {{ b.was }}</a>{% elif b.rest %} · 그다음 {{ b.rest }}{% endif %}</p>
+    </div>
+    {% with v = b.v %}{% include "_verdict.html" %}{% endwith %}
+    <p class="links" data-slot="links">
+      <a data-lookup href="{{ b.lookup[1] if b.lookup }}" target="_blank" rel="noopener"{% if not b.lookup %} hidden{% endif %}>{{ b.lookup[0] if b.lookup }} ↗</a>
+      <a href="{{ b.url }}" data-ev>답 {{ b.v.total }}개의 근거</a>
+      <button type="button" data-save="{{ b.slug }}">다음 측정 때 다시 보기</button>
+      <button type="button" data-share="{{ b.share_url }}" data-share-text="{{ b.share_text }}">공유</button>
+    </p>
+    <p class="src" data-slot="src"><span class="seal">측정 주 {{ meta.week_label }}</span> {{ day }} · <span class="nb">출처: <a href="{{ b.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></span></p>
+    <p class="hint">검은 글씨는 GenRank.com이 AI {{ meta.panel|length }}곳에 물은 질문이고, <span class="red">빨간 글씨</span>는 말끝이 덧붙인 말입니다.</p>
+  </section>
+
+  <section class="section" id="mine-s" aria-labelledby="mine-t">
+    <h2 class="h2" id="mine-t">내 질문 고치기</h2>
+    <form class="mine" data-mine>
+      <label class="k" for="mine">AI에게 하려던 질문</label>
+      <div class="mine__row"><input id="mine" type="text" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="가성비 좋은 김치냉장고 추천해 줘"><button class="btn btn--ink">고치기</button></div>
+      <div data-mine-out role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  {% with sample = b.sample, ask = b.v.ask %}{% include "_check.html" %}{% endwith %}
+
+  <section class="section" aria-labelledby="miss-t">
+    <h2 class="h2" id="miss-t">{{ finding.title }}</h2>
+    <p class="lead">{{ finding.lead }}</p>
+    <ol class="miss">
+      {% for w in top_words %}
+      <li><a href="{{ w.url }}"><b>{{ w.label }}</b><span>{{ w.line }}</span></a></li>
+      {% endfor %}
+    </ol>
+    <p class="more"><a href="{{ base }}/words/">붙이는 말 {{ stats.words }}개 모두 보기</a></p>
+    {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+  </section>
+
+  {% if pairs %}
+  <section class="section" aria-labelledby="pair-t">
+    <h2 class="h2" id="pair-t">같은 물건도 말을 바꾸면 이름이 바뀝니다</h2>
+    <ul class="pairs">
+      {% for p in pairs %}
+      <li><a href="{{ p.url }}"><span class="pairs__t">{{ p.thing }}</span> <span>‘{{ p.label_a }}’ <b>{{ p.name_a }}</b></span> <span>‘{{ p.label_b }}’ <b>{{ p.name_b }}</b></span></a></li>
+      {% endfor %}
+    </ul>
+    {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+  </section>
+  {% endif %}
+
+  {% if changes %}
+  <section class="section" aria-labelledby="chg-t">
+    <h2 class="h2" id="chg-t">{{ changes.week }}주와 견주면</h2>
+    <p class="lead">두 번 다 잰 질문 {{ changes.both }}개 가운데 {% if changes.n %}{{ changes.n }}개에서 가장 많이 나온 이름이 바뀌었습니다.{% else %}가장 많이 나온 이름이 바뀐 것은 없습니다.{% endif %}</p>
+    <ol class="rows">
+      {% for r in changes.rows %}<li class="row"><p class="row__q"><a href="{{ r.url }}">{{ r.html|safe }}</a></p><p class="row__m"><s>{{ r.was }}</s> <b>{{ r.now }}</b></p></li>{% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  <section class="section" id="saved" aria-labelledby="saved-t">
+    <h2 class="h2" id="saved-t">담아 둔 질문</h2>
+    <div data-saved-box><p class="lead">아직 없습니다. ‘다음 측정 때 다시 보기’를 누르면 여기에 남고, {{ meta.next_week }} 측정 뒤에 이름이나 답이 바뀌었는지 알려 드립니다.</p></div>
+  </section>
+
+  <section class="section" id="index" aria-labelledby="cat-t">
+    <h2 class="h2" id="cat-t">분야로 찾기</h2>
+    <ul class="index">
+      {% for c in cats %}<li><a href="{{ c.url }}">{{ c.name }}</a><span>{{ c.n }}</span></li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+<aside class="side" aria-label="뜻풀이와 자료">
+  <p class="dic"><b>말끝</b> [말ː끋] <i>명사</i></p>
+  <ol class="dic__d"><li>말의 맨 끝.</li><li>AI에게 물은 뒤 한마디 더 붙이는 자리.</li></ol>
+  <p>질문 {{ '{:,}'.format(stats.questions) }}개, 답 {{ '{:,}'.format(stats.answers) }}개를 읽고 셌습니다. 다음 측정은 {{ meta.next_week }}입니다.</p>
+  <p><a href="{{ base }}/about/">세는 법</a></p>
+</aside>
+</div>
+{% endblock %}
+{% block scripts %}<script>window.__MK__ = {{ boot|safe }};</script>{% endblock %}

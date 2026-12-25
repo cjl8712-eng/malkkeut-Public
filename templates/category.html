@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <p class="crumb">{{ cat.field }}</p>
+  <h1 class="qh">{{ cat.name }}</h1>
+  <p class="lead">{{ lead }} <span class="red">빨간 글씨</span>는 질문 끝에 붙일 한마디입니다.</p>
+</div>
+<section class="section section--first" aria-label="질문 목록">
+  {% with tails = true %}{% include "_rows.html" %}{% endwith %}
+  {% with src_url = cat.genrank_url, src_name = "GenRank.com " ~ cat.name %}{% include "_src.html" %}{% endwith %}
+</section>
+{% if pairs %}
+<section class="section" aria-labelledby="pair-t">
+  <h2 class="h2" id="pair-t">말을 바꾸면 이름이 바뀐 질문</h2>
+  <ul class="pairs">
+    {% for p in pairs %}<li><a href="{{ p.url }}"><span class="pairs__t">{{ p.thing }}</span> <span>‘{{ p.label_a }}’ <b>{{ p.name_a }}</b></span> <span>‘{{ p.label_b }}’ <b>{{ p.name_b }}</b></span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<p class="more"><a href="{{ base }}/#index">다른 분야 보기</a></p>
+{% endblock %}

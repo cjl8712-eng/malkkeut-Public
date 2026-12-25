@@ -1,0 +1,10 @@
+<ol class="rows">
+  {% for r in rows %}
+  <li class="row">
+    <p class="row__q"><a href="{{ r.url }}">{{ r.html|safe }}</a></p>
+    <p class="row__m"><span class="row__s row__s--{{ r.state }}">{{ r.stamp }}</span> {{ r.count }} · 가장 많이 나온 이름 <b>{{ r.name }}</b></p>
+    {% if tails and r.tail %}<p class="row__t"><ins>{{ r.tail }}</ins></p>{% endif %}
+    <a class="row__g" href="{{ r.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>
+  </li>
+  {% endfor %}
+</ol>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <p class="crumb">이름</p>
+  <h1 class="qh">{{ e.name }}</h1>
+  <p class="lead">{{ e.lead }}</p>
+</div>
+<section class="section section--first" aria-label="이 이름이 나온 질문">
+  <ol class="rows">
+    {% for r in rows %}
+    <li class="row">
+      <p class="row__q"><a href="{{ r.url }}">{{ r.html|safe }}</a></p>
+      <p class="row__m">답 {{ r.trials }}개 가운데 {{ r.mentions }}개에 나옴{% if r.order == 1 %} · <b>가장 많이 나온 이름</b>{% endif %}</p>
+      <a class="row__g" href="{{ r.genrank_url }}" target="_blank" rel="noopener">GenRank.com ↗</a>
+    </li>
+    {% endfor %}
+  </ol>
+  {% with src_url = e.genrank_url, src_name = "GenRank.com " ~ e.name %}{% include "_src.html" %}{% endwith %}
+</section>
+{% endblock %}

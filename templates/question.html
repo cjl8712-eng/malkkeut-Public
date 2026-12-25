@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="cols">
+<div>
+  <article class="ask">
+    <p class="crumb"><a href="{{ cat.url }}">{{ cat.name }}</a></p>
+    <h1 class="qh">{{ q.html|safe }}</h1>
+    <div class="said">
+      <p class="k">AI가 가장 많이 댄 이름</p>
+      <p class="said__n{{ ' said__n--long' if q.name|length > 10 }}">{% if q.name_url %}<a href="{{ q.name_url }}">{{ q.name }}</a>{% else %}{{ q.name }}{% endif %}</p>
+      <p class="said__c">답 {{ q.trials }}개 가운데 {{ q.mentions }}개{% if q.rest %} · 그다음 {{ q.rest }}{% endif %}</p>
+    </div>
+    {% with v = q.v %}{% include "_verdict.html" %}{% endwith %}
+    <p class="links">
+      {% if q.lookup %}<a href="{{ q.lookup[1] }}" target="_blank" rel="noopener">{{ q.lookup[0] }} ↗</a>{% endif %}
+      <a href="{{ q.v.claude }}" target="_blank" rel="noopener">Claude에 묻기 ↗</a>
+      <button type="button" data-save="{{ q.slug }}">다음 측정 때 다시 보기</button>
+      <button type="button" data-share="{{ q.abs }}" data-share-text="{{ q.share_text }}">공유</button>
+    </p>
+    {% with src_url = q.genrank_url, src_name = "GenRank.com 질문" %}{% include "_src.html" %}{% endwith %}
+  </article>
+
+  <section class="section" aria-labelledby="ev-t">
+    <h2 class="h2" id="ev-t">답 {{ q.v.total }}개를 읽어 보니</h2>
+    {% if q.quotes %}
+    <p class="lead">{{ q.v.yes }}에는 이렇게 적혀 있었습니다.</p>
+    <ul class="quotes">
+      {% for x in q.quotes %}<li><q>{{ x.text }}</q><span>{{ x.model }}, {{ x.week }} 주</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="lead">{{ q.v.yes }}을 찾지 못했습니다. 찾은 낱말은 {{ q.v.looked }}입니다.</p>
+    {% endif %}
+    {% if q.weeks|length > 1 %}
+    <p class="weeks">주마다 보면 {% for w in q.weeks %}{{ w.week[5:]|replace('-', '/') }} 주 {{ w.total }}개 중 {{ w.hits }}개{{ ', ' if not loop.last }}{% endfor %}.</p>
+    {% endif %}
+    {% for o in q.others %}<p class="weeks">이 질문에는 ‘{{ o.label }}’도 들어 있습니다. {{ o.line }}</p>{% endfor %}
+    <p class="more"><a href="{{ q.genrank_url }}" target="_blank" rel="noopener">답변 전문은 GenRank.com에서 ↗</a></p>
+  </section>
+
+  {% with sample = q.sample, ask = q.v.ask %}{% include "_check.html" %}{% endwith %}
+
+  {% if siblings %}
+  <section class="section" aria-labelledby="sib-t">
+    <h2 class="h2" id="sib-t">{{ sib_title }}</h2>
+    {% with rows = siblings %}{% include "_rows.html" %}{% endwith %}
+    {% with src_url = cat.genrank_url, src_name = "GenRank.com " ~ cat.name %}{% include "_src.html" %}{% endwith %}
+  </section>
+  {% endif %}
+</div>
+</div>
+{% endblock %}
+{% block scripts %}<script>window.__MK__ = {{ boot|safe }};</script>{% endblock %}

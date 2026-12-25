@@ -1,0 +1,13 @@
+{# v: views.verdict() 결과, q: 질문 #}
+<div class="verdict verdict--{{ v.state }}" data-slot="verdict">
+  <span class="stamp">{{ v.stamp }}</span>
+  <p class="verdict__t">{{ v.html|safe }}</p>
+</div>
+<div class="fix" data-slot="fix">
+  <p class="k">{{ v.fix_title }}</p>
+  <p class="fix__q">{{ v.question_html|safe }}{% if v.state != 'heard' %} <ins>{{ v.tail }}</ins>{% endif %}</p>
+  <div class="actions">
+    <button type="button" class="btn btn--ink" data-copy="{{ v.full }}">{{ v.copy_label }}</button>
+    <a class="btn" data-ask-link href="{{ v.chatgpt }}" target="_blank" rel="noopener">ChatGPT에 묻기 ↗</a>
+  </div>
+</div>

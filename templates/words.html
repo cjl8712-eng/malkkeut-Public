@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <h1 class="qh">붙이는 말 {{ rows|length }}개</h1>
+  <p class="lead">GenRank.com 질문에 실제로 들어 있던 말입니다. AI가 많이 흘려들은 말부터 놓았습니다.</p>
+</div>
+<ol class="miss miss--all">
+  {% for w in rows %}
+  <li><a href="{{ w.url }}"><b>{{ w.label }}</b><span>{{ w.line }}</span><em>{{ w.gloss }}. 질문 {{ w.n }}개</em></a></li>
+  {% endfor %}
+</ol>
+{% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+{% endblock %}

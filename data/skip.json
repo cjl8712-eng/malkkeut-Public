@@ -1,0 +1,6 @@
+{
+  "note": "화면에서 빼는 것. categories 는 카테고리 키의 앞부분, questions 는 질문 slug.",
+  "categories": ["services-health-plastic", "services-health-skin", "services-health-antiaging", "services-health-facial",
+                 "services-health-obesity", "services-health-hair", "people", "services-legal"],
+  "questions": []
+}

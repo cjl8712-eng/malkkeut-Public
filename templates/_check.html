@@ -1,0 +1,13 @@
+<section class="section" id="check" aria-labelledby="check-t">
+  <h2 class="h2" id="check-t">받은 답 검사</h2>
+  <p class="lead">AI가 준 답을 붙여 넣으면 빠진 것이 있는지 봅니다. 지금 찾는 것: <b data-paste-what>{{ ask }}</b>. 답은 이 기기 밖으로 나가지 않습니다.</p>
+  <div class="paste" data-paste>
+    <label class="k" for="paste">AI가 준 답</label>
+    <textarea id="paste" rows="4" placeholder="여기에 붙여 넣기"></textarea>
+    <div class="actions">
+      <button type="button" class="btn" data-paste-clip>복사한 답 넣기</button>
+      <button type="button" class="btn" data-paste-sample{% if not sample %} hidden{% endif %}>기록된 답으로 해 보기</button>
+    </div>
+    <div class="paste__out" data-paste-out role="status" aria-live="polite"></div>
+  </div>
+</section>

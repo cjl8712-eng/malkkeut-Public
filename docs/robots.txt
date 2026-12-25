@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cjl8712-eng.github.io/malkkeut-Public/sitemap.xml

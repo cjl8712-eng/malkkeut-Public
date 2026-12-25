@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <p class="crumb">같은 물건, 다른 말 · {{ p.thing }}</p>
+  <h1 class="qh">{% for x in p.headline.split(", ‘") %}<span class="ln">{{ "‘" if not loop.first }}{{ x }}{{ "," if not loop.last }}</span> {% endfor %}</h1>
+</div>
+<div class="two">
+  {% for s in sides %}
+  <section class="two__s">
+    <p class="fix__q"><a href="{{ s.url }}">{{ s.html|safe }}</a></p>
+    <p class="said__n{{ ' said__n--long' if s.name|length > 10 }}">{{ s.name }}</p>
+    <p class="said__c">답 {{ s.trials }}개 가운데 {{ s.mentions }}개</p>
+    <div class="verdict verdict--{{ s.v.state }}"><span class="stamp">{{ s.v.stamp }}</span><p class="verdict__t">{{ s.v.html|safe }}</p></div>
+    {% with src_url = s.genrank_url, src_name = "GenRank.com 질문" %}{% include "_src.html" %}{% endwith %}
+  </section>
+  {% endfor %}
+</div>
+<div class="actions actions--end">
+  <button type="button" class="btn btn--ink" data-share="{{ canonical }}" data-share-text="{{ p.share_text }}">친구에게 보내기</button>
+  <a class="btn" href="{{ base }}/?q={{ p.b }}">내 질문도 고쳐 보기</a>
+</div>
+{% endblock %}
