@@ -22,7 +22,9 @@ def main():
     out = os.path.join(ROOT, "preview")
     try:
         fetch_genrank.CACHE = normalize.CACHE = os.path.join(tmp, "cache")
+        fetch_genrank.HISTORY = os.path.join(tmp, "history")
         snap = os.path.join(tmp, "snapshot.json")
+        fetch_genrank.SNAPSHOT = os.path.join(tmp, "none.json")     # 실제 자료(data/snapshot.json)와 견주지 않는다
         if fetch_genrank.main([], fake_api.FakeClient(fetch_genrank.CACHE)) or normalize.main(["--out", snap, "--fixture"]):
             return 1
         extra = ["--quick"] if "--quick" in sys.argv else []

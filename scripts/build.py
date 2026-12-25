@@ -147,6 +147,80 @@ class Site:
         w = words[0]
         return w["things"][0][1], w["id"], None
 
+    # ---- AI별 누락률 ----
+    @staticmethod
+    def short_model(name: str) -> str:
+        return (name.replace("Naver AI Briefing", "네이버 브리핑").replace("Naver AI Tab", "네이버 AI탭")
+                .replace("Google AI Overviews", "구글 AI 개요").replace("Claude Haiku 5.5", "Claude Haiku")
+                .replace("Gemini 3.5 Flash-Lite", "Gemini Flash"))
+
+    def heat_rows(self):
+        """말마다 질문이 많은 검사(checks[0])를 기준으로 AI별 들은 비율을 모은다."""
+        panel = self.meta["panel"]
+        rows = []
+        for w in self.s["words"]:
+            c = w["checks"][0]
+            mm = c.get("models") or {}
+            cells, th, tn, valid = [], 0, 0, []
+            for name in panel:
+                h, n = mm.get(name, [0, 0])
+                if not n:
+                    cells.append(None)
+                    continue
+                th += h
+                tn += n
+                rate = h / n
+                om = 1 - rate
+                if rate >= N.HEARD_LINE:
+                    bg = f"rgba(30,74,62,{0.08 + 0.34 * ((rate - N.HEARD_LINE) / (1 - N.HEARD_LINE)):.2f})"
+                else:
+                    bg = f"rgba(184,52,31,{0.10 + 0.55 * om:.2f})"
+                p = int(round(100 * rate))
+                cell = {"h": h, "n": n, "heard": p, "missed": 100 - p, "bg": bg, "rate": rate,
+                        "label": f"‘{w['label']}’ · {name}: 답 {n}개 가운데 {h}개({p}%)"}
+                cells.append(cell)
+                valid.append((name, rate, cell))
+            if not tn:
+                continue
+            rate = th / tn
+            best = max(valid, key=lambda x: x[1])
+            worst = min(valid, key=lambda x: x[1])
+            rows.append({"id": w["id"], "label": w["label"], "gloss": w["gloss"], "url": V.w_url(w["id"]),
+                         "genrank_url": self.Q[w["questions"][0]]["genrank_url"], "cells": cells, "hits": th, "total": tn,
+                         "pct": int(round(100 * rate)), "missed": 100 - int(round(100 * rate)), "rate": rate,
+                         "best": {"name": best[0], "short": self.short_model(best[0]), "pct": best[2]["heard"]},
+                         "worst": {"name": worst[0], "short": self.short_model(worst[0]), "pct": worst[2]["heard"]},
+                         "gap": best[2]["heard"] - worst[2]["heard"], "min_n": min(x[2]["n"] for x in valid),
+                         "questions": c.get("questions", 0), "question": self.Q[w["questions"][0]]["text"]})
+        rows.sort(key=lambda r: (r["rate"], -r["total"], r["label"]))
+        return rows
+
+    def heat_cols(self, rows):
+        cols = []
+        for i, name in enumerate(self.meta["panel"]):
+            h = n = 0
+            for r in rows:
+                c = r["cells"][i]
+                if c:
+                    h += c["h"]
+                    n += c["n"]
+            cols.append({"name": name, "short": self.short_model(name), "hits": h, "total": n,
+                         "pct": V.pct(h, n), "missed": 100 - V.pct(h, n), "rate": h / n if n else 0})
+        return cols
+
+    def heat_parts(self):
+        rows = self.heat_rows()
+        cols = self.heat_cols(rows)
+        by_rate = sorted(cols, key=lambda c: (c["rate"], c["name"]))
+        # 비교 카드는 답이 넉넉한 말만 쓴다. 시험용 자료처럼 모든 말의 답이 적으면 있는 것만 쓴다
+        need = 40 if max((r["min_n"] for r in rows), default=0) >= 100 else 4
+        gaps = sorted((r for r in rows if r["min_n"] >= need), key=lambda r: (-r["gap"], r["total"] * -1, r["label"]))[:3]
+        for g in gaps:
+            g["josa"] = W.josa(g["label"], "은/는")[len(g["label"]):]
+            g["bars"] = [{"short": cols[i]["short"], "name": cols[i]["name"], "pct": c["heard"], "bg": c["bg"], "heard": c["heard"] >= 75}
+                         for i, c in enumerate(g["cells"]) if c]
+        return rows, cols, by_rate, gaps
+
     # ---- 쪽 ----
     def pair_view(self, p):
         a, b = self.Q[p["a"]], self.Q[p["b"]]
@@ -199,14 +273,24 @@ class Site:
         self.board = {"words": words, "pairs": [[p["a"], p["b"], p["word_a"], p["word_b"]] for p in self.s["pairs"]], "home": [slug, wid],
                       "phrases": {w["id"]: w["phrase"] for w in W.WORDS}, "labels": {w["id"]: w["label"] for w in W.WORDS},
                       "match": {w["id"]: w["match"] for w in W.WORDS}, "wc": {w["id"]: w["check"] for w in W.WORDS},
-                      "ws": {f"{w['id']}:{c['check']}": [c["hits"], c["total"]] for w in self.s["words"] for c in w["checks"]}}
+                      "ws": {f"{w['id']}:{c['check']}": [c["hits"], c["total"]] for w in self.s["words"] for c in w["checks"]},
+                      "wq": {f"{w['id']}:{c['check']}": [c["hits"], c["total"], c["questions"]] for w in self.s["words"] for c in w["checks"]},
+                      "panel": self.meta["panel"], "week_start": self.meta["week_start"], "heat": V.h_url(),
+                      "stats": {k: self.s["stats"][k] for k in ("questions", "words", "names")}}
         desc = (f"‘가성비’, ‘믿을 만한’ 같은 말을 붙여 물어도 AI가 그 말을 답에 담지 않을 때가 있습니다. GenRank.com이 {self.meta['week_label']}주에 기록한 답 "
-                f"{self.s['stats']['answers']:,}개를 읽고 빠진 것을 찾아, 붙일 한마디를 알려 드립니다. 출처: GenRank.com")
+                f"{self.s['stats']['answers']:,}개를 읽고 AI 6곳이 빠뜨린 것을 찾아, 붙일 한마디를 알려 드립니다. 출처: GenRank.com")
         boot = json.loads(self.boot(first))
         boot["home"] = [slug, wid]
+        tiles = [{"label": w["label"], "url": V.w_url(w["id"]), "pct": V.pct(w["checks"][0]["hits"], w["checks"][0]["total"]),
+                  "hits": w["checks"][0]["hits"], "total": w["checks"][0]["total"],
+                  "yes": W.CHECKS[w["checks"][0]["check"]]["yes"], "gloss": w["gloss"]} for w in solid[:3]]
+        rows, cols, by_rate, gaps = self.heat_parts()
+        heat = {"url": V.h_url(), "n": len(rows), "panel": len(cols), "best": by_rate[-1], "hardest": by_rate[0], "gap": gaps[0] if gaps else None,
+                "hardest_word": rows[0] if rows else None,
+                "all_miss": [r["label"] for r in rows if all(c["heard"] < 50 for c in r["cells"] if c)]}
         self.page("index.html", "/", "home", "말끝 | AI가 흘려듣는 말을 찾아 질문을 고쳐 드립니다", desc,
                   (f"{self.meta['week_label']}주 · 답 {self.s['stats']['answers']:,}개를 읽었습니다", title, "AI가 흘려듣는 말을 찾아 질문을 고쳐 드립니다."),
-                  priority="1.0", og_type="website", b=b, finding=finding,
+                  priority="1.0", og_type="website", b=b, finding=finding, tiles=tiles, heat=heat,
                   top_words=[{"label": w["label"], "url": V.w_url(w["id"]), "line": V.word_line(w)} for w in solid[:6]],
                   pairs=[self.pair_view(p) for p in pairs[:6]], changes=self.changes(),
                   cats=[{"name": c["name"], "url": V.c_url(c["key"]), "n": len(c["questions"])} for c in order], boot=script_json(boot))
@@ -249,10 +333,32 @@ class Site:
         used = lambda cid: next(k for k in ("buy", "go", "use") if base["check"][k] == cid)  # noqa: E731
         checks = [{"when": when[used(c["check"])] if len(w["checks"]) > 1 else "", "title": V.count_line(c["check"], c["hits"], c["total"]), "looked": W.CHECKS[c["check"]]["looked"], "tail": W.CHECKS[c["check"]]["tail"]} for c in w["checks"]]
         rows = [V.row(self.Q[s], self.ask(self.Q[s], w["id"])) for s in w["questions"]]
+        c0m = w["checks"][0].get("models") or {}
+        model_bars = []
+        for name in self.meta["panel"]:
+            h, n = c0m.get(name, [0, 0])
+            if n:
+                model_bars.append({"name": name, "short": self.short_model(name), "pct": V.pct(h, n), "hits": h, "total": n})
+        model_bars.sort(key=lambda x: (-x["pct"], x["name"]))
         self.page("word.html", V.w_url(w["id"]), "w-" + w["id"], f"‘{w['label']}’ 붙여 물으면 AI가 듣나 | 말끝",
                   f"‘{w['label']}’ 질문 {len(rows)}개의 답을 읽었습니다. {lead} 끝에 붙일 한마디: {checks[0]['tail']} 출처: GenRank.com {self.meta['week_label']}주",
                   ("붙이는 말", f"‘{w['label']}’", lead), priority="0.8",
-                  w={"label": w["label"], "gloss": base["gloss"], "lead": "", "checks": checks, "josa": W.josa(w["label"], "이/가")[-1]}, rows=rows)
+                  w={"label": w["label"], "gloss": base["gloss"], "lead": "", "checks": checks, "josa": W.josa(w["label"], "이/가")[-1]}, rows=rows,
+                  model_bars=model_bars, heat_url=V.h_url())
+
+    def heatmap(self):
+        rows, cols, by_rate, gaps = self.heat_parts()
+        all_miss = [r["label"] for r in rows if all(c["heard"] < 50 for c in r["cells"] if c)]
+        least = rows[0] if rows else None
+        most = rows[-1] if rows else None
+        lead = (f"GenRank.com이 {self.meta['week_label']}주({self.meta['week_start']} 측정)에 AI {len(cols)}곳에 물은 답을 말끝이 읽고, "
+                "말마다 바라는 것이 답에 담겼는지 셌습니다. 칸은 그 AI의 답 가운데 그 말을 들은 비율이고, 빨간 칸일수록 많이 흘려들었습니다.")
+        self.page("heatmap.html", V.h_url(), "heatmap", "AI별 누락률 히트맵: AI 6곳은 어떤 말을 흘려듣나 | 말끝",
+                  f"GenRank.com {self.meta['week_label']}주 답을 AI {len(cols)}곳과 말 {len(rows)}개로 나눠 센 누락률 히트맵. "
+                  f"가장 많이 흘려들은 말은 ‘{least['label']}’({least['pct']}% 들음)입니다. 출처: GenRank.com",
+                  ("AI별 누락률", f"{len(cols)}곳 × 말 {len(rows)}개", f"가장 많이 흘려들은 말: ‘{least['label']}’ · {least['pct']}%"),
+                  priority="0.9", rows=rows, cols=cols, by_rate=by_rate, gaps=gaps, lead=lead,
+                  least=least, most=most, all_miss=all_miss, heard_line=int(N.HEARD_LINE * 100))
 
     def words_index(self):
         rows = [{"label": w["label"], "url": V.w_url(w["id"]), "line": V.word_line(w), "gloss": w["gloss"], "n": len(w["questions"])}
@@ -323,6 +429,7 @@ class Site:
         for e in self.s["names"].values():
             self.entity(e)
         self.words_index()
+        self.heatmap()
         self.about()
         self.write("404.html", self.env.get_template("404.html").render(title="찾는 페이지가 없습니다 | 말끝", description="주소가 바뀌었거나 이번 주 측정에서 빠진 질문입니다. 첫 화면에서 다시 골라 주세요. 출처: GenRank.com",
                                                                        canonical=self.url + "/404.html", og_image=self.url + "/og/home.png", jsonld=""))

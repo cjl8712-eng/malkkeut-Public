@@ -3,6 +3,7 @@
 <div class="ask">
   <h1 class="qh">붙이는 말 {{ rows|length }}개</h1>
   <p class="lead">GenRank.com 질문에 실제로 들어 있던 말입니다. AI가 많이 흘려들은 말부터 놓았습니다.</p>
+  <p class="more"><a href="{{ base }}/heatmap/">AI {{ meta.panel|length }}곳 × 말 {{ rows|length }}개 누락률 히트맵 보기 →</a></p>
 </div>
 <ol class="miss miss--all">
   {% for w in rows %}

@@ -58,8 +58,17 @@ class Pipeline(unittest.TestCase):
         self.assertNotIn("card-gukmin", s["questions"])            # 국민카드는 국민템이 아니다
         self.assertNotIn("legal-trust", s["questions"])            # skip.json
         self.assertTrue(any({p["a"], p["b"]} == {"budget-friendly-toy-brands-ko", "toy-brands-trusted-parents-ko"} for p in s["pairs"]))
+        m = q["asks"][0]["models"]
+        self.assertTrue(m)                                           # AI별로도 나눠 센다
+        self.assertEqual(sum(v[1] for v in m.values()), q["asks"][0]["total"])
+        self.assertEqual(sum(v[0] for v in m.values()), q["asks"][0]["hits"])
+        w = next(x for x in s["words"] if x["id"] == "gaseongbi")
+        c = w["checks"][0]
+        self.assertTrue(c["models"])
+        self.assertEqual(sum(v[1] for v in c["models"].values()), c["total"])
         raw = json.dumps(s, ensure_ascii=False)
         self.assertNotIn("response_text", raw)
+        self.assertNotIn("_history_models", raw)
 
     def test_second_run_asks_only_runs(self):
         quiet(fetch_genrank.main, [], self.client())
@@ -120,6 +129,8 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(len(a["weeks"]), 4)
         self.assertEqual(a["weeks"][1], first["2026-12-20"])
         self.assertEqual(a["total"], sum(w["total"] for w in a["weeks"]))
+        self.assertTrue(a["models"])                                 # 기록에서 이어 받은 AI별 수
+        self.assertEqual(sum(v[1] for v in a["models"].values()), a["total"])
 
     def test_sunday_quota_is_refused(self):
         self.assertEqual(quiet(fetch_genrank.main, [], self.client(quota=50)), 1)

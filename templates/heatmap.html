@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="ask">
+  <p class="crumb"><a href="{{ base }}/words/">붙이는 말</a></p>
+  <h1 class="qh">AI {{ cols|length }}곳은 어떤 말을 흘려듣나</h1>
+  <p class="lead">{{ lead }}</p>
+</div>
+
+<section class="section section--first" aria-labelledby="fact-t">
+  <h2 class="h2" id="fact-t">이 표에서 먼저 볼 것</h2>
+  <ul class="facts">
+    {% if least %}
+    <li class="fact">
+      <p class="fact__k">가장 많이 흘려들은 말</p>
+      <p class="fact__n">‘{{ least.label }}’ <b>{{ least.pct }}%</b></p>
+      <p class="fact__c">{{ least.questions }}개 질문 · 답 {{ least.total }}개 가운데 {{ least.hits }}개만 들었습니다. <a href="{{ least.url }}">고칠 한마디 보기</a></p>
+    </li>
+    {% endif %}
+    {% if all_miss %}
+    <li class="fact">
+      <p class="fact__k">{{ cols|length }}곳 모두 절반도 못 들은 말</p>
+      <p class="fact__n">{% for x in all_miss %}‘{{ x }}’{% if not loop.last %}, {% endif %}{% endfor %}</p>
+      <p class="fact__c">어느 AI에게 물어도 답에 잘 담기지 않았습니다. 질문 끝에 한마디를 붙여야 하는 말입니다.</p>
+    </li>
+    {% endif %}
+    <li class="fact">
+      <p class="fact__k">가장 잘 듣는 AI / 가장 많이 흘려듣는 AI</p>
+      <p class="fact__n">{{ by_rate[-1].short }} <b>{{ by_rate[-1].pct }}%</b> ↔ {{ by_rate[0].short }} <b>{{ by_rate[0].pct }}%</b></p>
+      <p class="fact__c">말 {{ rows|length }}개를 모두 더한 들은 비율입니다. 같은 질문에도 AI마다 답이 다릅니다.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="section" aria-labelledby="hm-t">
+  <h2 class="h2" id="hm-t">AI별 · 말별 들은 비율</h2>
+  <p class="lead">위쪽일수록 많이 흘려들은 말입니다. 칸을 누르거나 마우스를 올리면 질문·답 수가 보입니다.</p>
+  <div class="hm-wrap">
+    <table class="hm">
+      <caption class="skip">말별 AI별 들은 비율</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="hm__h hm__h--row">붙이는 말</th>
+          {% for c in cols %}<th scope="col" class="hm__h" title="{{ c.name }}">{{ c.short }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <th scope="row" class="hm__row"><a href="{{ r.url }}">{{ r.label }}</a><span class="hm__pct">{{ r.pct }}% <small>{{ r.hits }}/{{ r.total }}</small></span></th>
+          {% for c in r.cells %}
+          {% if c %}<td class="hm__c" style="background:{{ c.bg }}" title="{{ c.label }}">{{ c.heard }}<small>%</small></td>
+          {% else %}<td class="hm__c hm__c--none" title="이번 주에는 답이 없습니다">–</td>{% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <ul class="hm__legend">
+    <li><i class="sw sw--heard"></i> 들었음 ({{ heard_line }}% 이상)</li>
+    <li><i class="sw sw--half"></i> 절반 넘게 들음</li>
+    <li><i class="sw sw--missed"></i> 흘려들음 ({{ heard_line }}% 미만)</li>
+    <li>칸의 숫자는 그 AI의 답에서 그 말이 담긴 비율입니다.</li>
+  </ul>
+  <p class="note">GenRank.com이 매주 AI 서비스 {{ cols|length }}곳({{ meta.panel|join(', ') }})에 같은 질문을 던지고 답을 공개합니다. 표의 답은 {{ meta.weeks_used|join(', ') }} 주 것입니다. 2026-11-29·12-06 주에는 측정 대상이 8곳이어서 그때만 있던 곳의 답은 말별 전체 비율에는 들어가지만 이 표에는 넣지 않았습니다. 두 가지 검사가 있는 말은 질문이 많은 쪽 검사(‘가성비’는 살 때 값, ‘믿을 만한’은 갈 때 자격, ‘아기·아이’는 나이, ‘혼자’는 크기)를 씁니다.</p>
+  {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+</section>
+
+{% if gaps %}
+<section class="section" aria-labelledby="gap-t">
+  <h2 class="h2" id="gap-t">같은 질문인데 AI마다 이만큼 다릅니다</h2>
+  <ul class="gapcards">
+    {% for g in gaps %}
+    <li class="gapcard">
+      <p class="gapcard__t"><a href="{{ g.url }}">‘{{ g.label }}’</a> <span class="gapcard__d">{{ g.gap }}%p 차이</span></p>
+      <p class="gapcard__c">{{ g.short }} 답에서 {{ g.best.pct }}%, {{ g.worst.pct }}%</p>
+      <ul class="bars">
+        {% for b in g.bars %}
+        <li><span class="bars__l">{{ b.short }}</span><span class="bars__t"><i style="width:{{ b.pct }}%;background:{{ b.bg }}"></i></span><b>{{ b.pct }}%</b></li>
+        {% endfor %}
+      </ul>
+      <p class="gapcard__f">{{ g.questions }}개 질문 · 답 {{ g.total }}개 · <a href="{{ g.url }}">질문 보기</a></p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="col-t">
+  <h2 class="h2" id="col-t">AI별로 보면</h2>
+  <p class="lead">많이 흘려듣는 AI부터 놓았습니다. 말 {{ rows|length }}개의 답을 모두 더한 값입니다.</p>
+  <ul class="cols-rank">
+    {% for c in by_rate %}
+    <li><span class="cols-rank__n">{{ c.name }}</span><span class="bars__t"><i style="width:{{ c.pct }}%"></i></span><b>{{ c.pct }}%</b><small>답 {{ c.total }}개 중 {{ c.hits }}개</small></li>
+    {% endfor %}
+  </ul>
+  <p class="more"><a href="{{ base }}/words/">붙이는 말 {{ stats.words }}개와 고칠 한마디 보기</a></p>
+  {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
+</section>
+{% endblock %}

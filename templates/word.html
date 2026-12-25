@@ -17,6 +17,18 @@
   </div>
 </section>
 {% endfor %}
+{% if model_bars %}
+<section class="section" aria-labelledby="ai-t">
+  <h2 class="h2" id="ai-t">AI별로 보면</h2>
+  <p class="lead">잘 듣는 AI부터 놓았습니다. AI {{ model_bars|length }}곳이 이 말 뒤에 무엇을 적었는지 나눠 센 값입니다.</p>
+  <ul class="cols-rank">
+    {% for m in model_bars %}
+    <li><span class="cols-rank__n">{{ m.name }}</span><span class="bars__t"><i style="width:{{ m.pct }}%"></i></span><b>{{ m.pct }}%</b><small>답 {{ m.total }}개 중 {{ m.hits }}개</small></li>
+    {% endfor %}
+  </ul>
+  <p class="more"><a href="{{ heat_url }}">AI별 누락률 히트맵에서 다른 말과 견주기</a></p>
+</section>
+{% endif %}
 <section class="section">
   <h2 class="h2">‘{{ w.label }}’{{ w.josa }} 들어간 질문 {{ rows|length }}개</h2>
   {% include "_rows.html" %}

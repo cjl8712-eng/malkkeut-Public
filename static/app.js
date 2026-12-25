@@ -100,6 +100,7 @@
     if (!box) return;
     if (!box.dataset.empty) box.dataset.empty = box.innerHTML;
     if (!list.length) { box.innerHTML = box.dataset.empty; if (bar) bar.hidden = true; return; }
+    if (!full) { box.innerHTML = '<p class="say">불러오는 중입니다.</p>'; return; }
     var changed = 0;
     var rows = list.map(function (x) {
       var q = question(x.s), note;
@@ -132,7 +133,15 @@
     if (full) return next();
     var slow = setTimeout(function () { status("불러오는 중입니다."); }, 300);
     load().then(function () { clearTimeout(slow); status(""); next(); })
-      .catch(function () { clearTimeout(slow); status('질문 목록을 불러오지 못했습니다. <button type="button" data-retry>다시 불러오기</button>'); $("[data-retry]").onclick = function () { withBoard(next); }; });
+      .catch(function () { clearTimeout(slow); status('질문 목록을 불러오지 못했습니다. 연결을 확인한 뒤 다시 눌러 주세요. <button type="button" data-retry>다시 불러오기</button>'); $("[data-retry]").onclick = function () { withBoard(next); }; });
+  }
+  function savedFail() {
+    var box = $("[data-saved-box]"), bar = $("#savedbar");
+    if (!box) return;
+    if (bar) bar.hidden = true;
+    box.innerHTML = '<div class="empty empty--err" data-saved-fail><p class="empty__t">질문 목록을 불러오지 못했습니다.</p><p>담아 둔 질문의 변화를 확인하려면 목록이 필요합니다. 연결을 확인한 뒤 다시 불러와 주세요. 위의 답은 지금도 그대로 볼 수 있습니다.</p><div class="actions"><button type="button" class="btn" data-retry-board>다시 불러오기</button></div></div>';
+    var b = $("[data-retry-board]", box);
+    if (b) b.onclick = function () { load().then(drawSaved).catch(savedFail); };
   }
   function wordRow(id) { return full.words.filter(function (w) { return w.id === id; })[0]; }
   function closePick() { openWhich = ""; pick.hidden = true; $$("[data-open]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); }); }
@@ -206,7 +215,7 @@
     var qs = new URLSearchParams(location.search), want = qs.get("q");
     if (want && want !== cur.slug) withBoard(function () { if (question(want)) choose(want, qs.get("w") || "", ""); });
     // 고르기 전에 미리 받아 두면 눌렀을 때 바로 열린다
-    window.addEventListener("load", function () { setTimeout(function () { load().then(drawSaved).catch(function () {}); }, 400); });
+    window.addEventListener("load", function () { setTimeout(function () { load().then(drawSaved).catch(savedFail); }, 400); });
   } else if (B && B.fixed) {
     cur = { slug: B.fixed, word: B.q[B.fixed].a[0].w, checks: [B.q[B.fixed].a[0].c] };
   }
@@ -217,8 +226,12 @@
   function re(src) { try { return new RegExp(src); } catch (e) { return new RegExp(src.replace(/\(\?<![^)]*\)/g, "")); } }   // 옛 사파리는 뒤돌아보기를 모른다
   function fixMine(forced) {
     var out = $("[data-mine-out]"), text = $("#mine").value.replace(/\s+/g, " ").trim();
-    if (text.length < 4) { out.innerHTML = '<p class="say">질문을 한 줄로 적어 주세요.</p>'; $("#mine").focus(); return; }
-    out.innerHTML = '<p class="say">보는 중입니다.</p>';
+    if (!text) {
+      out.innerHTML = '<div class="empty empty--soft"><p class="empty__t">질문이 비어 있습니다.</p><p>AI에게 물으려던 질문을 한 줄로 적어 주세요. 예: “가성비 좋은 김치냉장고 추천해 줘”</p></div>';
+      $("#mine").focus(); return;
+    }
+    if (text.length < 4) { out.innerHTML = '<div class="empty empty--soft"><p class="empty__t">질문이 너무 짧습니다.</p><p>예: “가성비 좋은 김치냉장고 추천해 줘”처럼 무엇을 묻는지 함께 적어 주세요.</p></div>'; $("#mine").focus(); return; }
+    out.innerHTML = '<p class="say">채점하는 중입니다.</p>';
     load().then(function (d) {
       var kind = GO.test(text) ? "go" : "buy", ids = forced ? [forced] : Object.keys(d.match).filter(function (k) { return re(d.match[k]).test(text); });
       var got = [];                         // 말이 여럿이면 두 가지까지만 붙인다. 더 길어지면 묻기 번거롭다
@@ -227,20 +240,80 @@
         if (cid && got.length < 2 && !got.some(function (g) { return g.c === cid; })) got.push({ w: id, c: cid });
       });
       if (!got.length) {
-        out.innerHTML = '<p class="say">붙인 말을 찾지 못했습니다. 무엇이 중요한지 하나 골라 주세요.</p><div class="chips">' + d.words.map(function (w) {
+        out.innerHTML = '<div class="empty empty--soft"><p class="empty__t">붙일 말을 찾지 못했습니다.</p><p>어떤 점이 중요한지 하나만 골라 주시면 그 말로 점수를 매기고, 질문 끝에 붙일 한마디를 만들어 드립니다.</p></div><div class="chips">' + d.words.map(function (w) {
           return '<button type="button" class="chip" data-mine-word="' + w.id + '">' + esc(w.label) + "</button>"; }).join("") + "</div>";
         return;
       }
       cur = { slug: "", word: got[0].w, checks: got.map(function (g) { return g.c; }) }; resetPaste();
-      out.innerHTML = '<div class="fix">' + fixHtml(text, got.map(function (g) { return check(g.c).tail; }).join(" "), false) + "</div>" + got.map(function (g) {
-        var n = d.ws[g.w + ":" + g.c], l = d.labels[g.w];
-        return n ? '<p class="say">‘' + esc(l) + "’" + ro(l).slice(l.length) + " 물었을 때 " + countLine(check(g.c), n[0], n[1]) + ' <a href="' + BASE + '/word/' + g.w + '/">센 방법</a></p>' : "";
+      var scores = got.map(function (g) {
+        var n = d.ws[g.w + ":" + g.c], wq = d.wq && d.wq[g.w + ":" + g.c], l = d.labels[g.w], c = check(g.c);
+        if (!n || !n[1]) return "";
+        var score = Math.round(100 * n[0] / n[1]), low = score < 75;
+        return '<div class="score ' + (low ? "score--missed" : "score--heard") + '">' +
+          '<div class="score__head"><span class="score__k">‘' + esc(l) + "’" + ro(l).slice(l.length) + ' 물었을 때 이 말이 답에 담긴 비율</span><span class="stamp">' + (low ? "흘려들음" : "들었음") + "</span></div>" +
+          '<p class="score__n"><b>' + score + '</b><small>점 / 100</small></p>' +
+          '<span class="score__bar"><i style="width:' + score + '%"></i></span>' +
+          '<p class="score__c">' + countLine(c, n[0], n[1]) + " " + (low ? "질문 끝에 한마디를 붙여 이 말을 답에 담으라고 분명히 요청할 수 있습니다." : "이 말은 그대로 물어도 대체로 답에 담겼습니다.") + "</p>" +
+          '<p class="badge badge--ev">실측 근거 · GenRank.com ' + esc(d.week) + (d.week_start ? "(" + esc(d.week_start) + " 측정)" : "") + " · 질문 " + (wq ? wq[2] : 0) + "개 · 답 " + n[1] + '개 · <a href="' + BASE + "/word/" + g.w + '/">센 방법과 AI별 비율</a></p>' +
+          "</div>";
       }).join("");
-    }).catch(function () { out.innerHTML = '<p class="say">자료를 불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.</p>'; });
+      out.innerHTML = scores + '<div class="fix">' + fixHtml(text, got.map(function (g) { return check(g.c).tail; }).join(" "), false) + "</div>";
+    }).catch(function () {
+      out.innerHTML = '<div class="empty empty--err"><p class="empty__t">자료를 불러오지 못했습니다.</p><p>연결을 확인한 뒤 다시 눌러 주세요.</p><div class="actions"><button type="button" class="btn" data-mine-retry>다시 하기</button></div></div>';
+      var r = $("[data-mine-retry]", out); if (r) r.onclick = function () { fixMine(forced); };
+    });
   }
   if (mine) {
     mine.addEventListener("submit", function (e) { e.preventDefault(); fixMine(""); });
     mine.addEventListener("click", function (e) { var w = e.target.closest("[data-mine-word]"); if (w) fixMine(w.dataset.mineWord); });
+  }
+
+  /* ---------- 찾기 ---------- */
+  var searchForm = $("[data-search]"), searchIn = $("#search"), searchOut = $("[data-search-out]"), searchTimer;
+  function emptySearch(msg, sub) {
+    if (!searchOut) return;
+    searchOut.innerHTML = '<div class="empty empty--soft"><p class="empty__t">' + esc(msg) + '</p><p>' + esc(sub) + '</p></div>';
+  }
+  function runSearch() {
+    if (!searchOut || !searchIn) return;
+    var q = searchIn.value.replace(/\s+/g, " ").trim();
+    if (!q) { emptySearch("찾을 말이 비어 있습니다.", "질문·이름·붙이는 말 가운데 찾을 말을 넣어 주세요. 예: 공기청정기, 레고, 가성비"); searchIn.focus(); return; }
+    searchOut.innerHTML = '<p class="say">찾는 중입니다.</p>';
+    load().then(function (d) {
+      var key = q.toLowerCase(), words = [], qs = [];
+      (d.words || []).forEach(function (w) { if ((w.label + " " + (d.labels[w.id] || "")).toLowerCase().indexOf(key) >= 0) words.push(w); });
+      Object.keys(d.q || {}).forEach(function (s) {
+        var it = d.q[s]; if (!it) return;
+        if ((it.t + " " + (it.th || "") + " " + (it.n || "")).toLowerCase().indexOf(key) >= 0) qs.push([s, it]);
+      });
+      qs.sort(function (a, b) {
+        var pa = a[1].t.toLowerCase().indexOf(key), pb = b[1].t.toLowerCase().indexOf(key);
+        return (pa < 0) - (pb < 0) || a[1].t.length - b[1].t.length;
+      });
+      if (!words.length && !qs.length) {
+        if (!searchOut) return;
+        var st = d.stats || {};
+        searchOut.innerHTML = '<div class="empty"><p class="empty__t">‘' + esc(q) + '’에 맞는 결과가 없습니다.</p><p>이번 주 측정에 든 질문 ' + (st.questions || 0) + "개, 이름 " + (st.names || 0) + "개, 붙이는 말 " + (st.words || (d.words || []).length) + '개 가운데 없습니다. 비슷한 말로 다시 찾거나 붙이는 말 목록에서 골라 보세요.</p><div class="actions"><a class="btn" href="' + BASE + '/words/">붙이는 말 보기</a><a class="btn" href="' + BASE + '/heatmap/">누락률 히트맵</a></div></div>';
+        return;
+      }
+      var html = '<p class="say">결과 ' + (words.length + qs.length) + '개를 찾았습니다.</p>';
+      if (words.length) html += '<ul class="hits">' + words.map(function (w) {
+        return '<li><a href="' + BASE + '/word/' + w.id + '/"><b>‘' + esc(w.label) + '’</b> <span>붙이는 말</span></a></li>';
+      }).join("") + "</ul>";
+      if (qs.length) html += '<ul class="hits">' + qs.slice(0, 8).map(function (x) {
+        var it = x[1], a0 = (it.a || [])[0];
+        return '<li><a href="' + esc(it.u || (BASE + "/q/" + encodeURIComponent(x[0]) + "/")) + '"><b>' + esc(it.t) + '</b><span>‘' + esc(a0 ? d.labels[a0.w] : "") + "’ · 가장 많이 나온 이름 " + esc(it.n) + "</span></a></li>";
+      }).join("") + "</ul>" + (qs.length > 8 ? '<p class="say">질문이 더 있습니다. 첫 화면의 분야 목록에서 이어 볼 수 있습니다.</p>' : "");
+      searchOut.innerHTML = html;
+    }).catch(function () {
+      if (!searchOut) return;
+      searchOut.innerHTML = '<div class="empty empty--err"><p class="empty__t">검색 목록을 불러오지 못했습니다.</p><p>연결을 확인한 뒤 다시 눌러 주세요.</p><div class="actions"><button type="button" class="btn" data-search-retry>다시 찾기</button></div></div>';
+      var r = $("[data-search-retry]", searchOut); if (r) r.onclick = runSearch;
+    });
+  }
+  if (searchForm) {
+    searchForm.addEventListener("submit", function (e) { e.preventDefault(); runSearch(); });
+    searchIn.addEventListener("input", function () { clearTimeout(searchTimer); var v = searchIn.value.trim(); if (!v) { searchOut.innerHTML = ""; return; } searchTimer = setTimeout(runSearch, 260); });
   }
 
   /* ---------- 받은 답 검사 ---------- */
@@ -253,10 +326,11 @@
     $("[data-paste-what]").textContent = cur.checks.map(function (c) { return check(c).ask; }).join(", ");
     if (box.value) test("");
   }
+  var pasteHint = '<p class="say say--hint">AI가 준 답을 위 칸에 붙여 넣으면, 빠진 말과 이어 물을 말을 여기에서 보여 드립니다.</p>';
   function test(from) {
     var text = box.value.trim();
-    if (!text) { result.innerHTML = ""; return; }
-    if (text.length < 15) { result.innerHTML = '<p class="say">답을 통째로 붙여 넣어 주세요.</p>'; return; }
+    if (!text) { result.innerHTML = pasteHint; return; }
+    if (text.length < 15) { result.innerHTML = '<div class="empty empty--soft"><p class="empty__t">붙여 넣은 답이 너무 짧습니다.</p><p>AI가 준 답을 통째로 붙여 넣어 주세요. 답은 이 기기 밖으로 나가지 않습니다.</p></div>'; return; }
     var html = "", again = [];
     cur.checks.forEach(function (id) {
       var c = check(id), m = new RegExp(c.re).exec(text);
@@ -296,7 +370,10 @@
     $("[data-paste-clip]").addEventListener("click", function (e) {
       var btn = e.currentTarget;
       if (!navigator.clipboard || !navigator.clipboard.readText) { box.focus(); return flash(btn, "칸을 길게 눌러 주세요"); }
-      navigator.clipboard.readText().then(function (t) { box.value = t; test(""); if (!t) flash(btn, "복사한 글이 없습니다"); }).catch(function () { box.focus(); flash(btn, "칸을 길게 눌러 주세요"); });
+      navigator.clipboard.readText().then(function (t) {
+        if (!t) { result.innerHTML = '<div class="empty empty--soft"><p class="empty__t">복사한 글이 없습니다.</p><p>AI가 준 답을 길게 눌러 복사한 뒤 다시 눌러 주세요. 또는 답을 위 칸에 직접 붙여 넣으세요.</p></div>'; box.focus(); return; }
+        box.value = t; test("");
+      }).catch(function () { box.focus(); flash(btn, "칸을 길게 눌러 주세요"); });
     });
   }
 

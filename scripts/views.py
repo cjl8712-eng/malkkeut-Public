@@ -39,6 +39,11 @@ def c_url(key): return link(f"/c/{quote(key)}/")
 def w_url(wid): return link(f"/word/{quote(wid)}/")
 def e_url(slug): return link(f"/e/{quote(slug)}/")
 def p_url(a, b): return link(f"/pair/{quote(a)}--{quote(b)}/")
+def h_url(): return link("/heatmap/")
+
+def pct(h: int, n: int) -> int:
+    """반올림한 퍼센트. 답이 없으면 0."""
+    return int(round(100 * h / n)) if n else 0
 
 
 def count_line(check: str, hits: int, total: int, bold: bool = False) -> str:

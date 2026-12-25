@@ -5,6 +5,7 @@
   <a class="savedbar" id="savedbar" href="#saved" hidden></a>
 
   <section class="ask" data-board aria-labelledby="one">
+    <p class="ticker"><span class="seal">측정 주 {{ meta.week_label }}</span> GenRank.com {{ day }} 측정 · AI {{ meta.panel|length }}곳 · 질문 {{ '{:,}'.format(stats.questions) }}개 · 답 {{ '{:,}'.format(stats.answers) }}개 · 협찬·광고 없음</p>
     <h1 class="one" id="one">AI가 흘려듣는 말을 찾아 질문을 고쳐 드립니다.</h1>
     <p class="line"><button type="button" class="blank" data-open="word" aria-expanded="false" aria-controls="pick">{{ b.phrase }}</button> <button type="button" class="blank" data-open="thing" aria-expanded="false" aria-controls="pick">{{ b.thing }}</button> <span>추천해 줘.</span></p>
     <div class="pick" id="pick" hidden></div>
@@ -22,20 +23,59 @@
       <button type="button" data-save="{{ b.slug }}">다음 측정 때 다시 보기</button>
       <button type="button" data-share="{{ b.share_url }}" data-share-text="{{ b.share_text }}">공유</button>
     </p>
-    <p class="src" data-slot="src"><span class="seal">측정 주 {{ meta.week_label }}</span> {{ day }} · <span class="nb">출처: <a href="{{ b.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></span></p>
+    <p class="src" data-slot="src"><span class="seal">측정 주 {{ meta.week_label }}</span> {{ day }} 측정 · GenRank.com API v2 · <span class="nb">출처: <a href="{{ b.genrank_url }}" target="_blank" rel="noopener">GenRank.com 질문 ↗</a></span></p>
     <p class="hint">검은 글씨는 GenRank.com이 AI {{ meta.panel|length }}곳에 물은 질문이고, <span class="red">빨간 글씨</span>는 말끝이 덧붙인 말입니다.</p>
   </section>
 
+  <section class="section section--tiles" aria-labelledby="tiles-t">
+    <div class="sec-head">
+      <h2 class="h2" id="tiles-t">3초 요약 · AI {{ meta.panel|length }}곳이 가장 많이 흘려들은 말</h2>
+      <a class="sec-head__link" href="{{ heat.url }}">AI별 히트맵 →</a>
+    </div>
+    <ul class="tiles">
+      {% for t in tiles %}
+      <li class="tile"><a href="{{ t.url }}">
+        <span class="tile__k">‘{{ t.label }}’</span>
+        <span class="tile__n">{{ t.pct }}<small>%</small></span>
+        <span class="tile__b"><i style="width:{{ t.pct }}%"></i></span>
+        <span class="tile__c">{{ t.yes }} {{ t.total }}개 중 {{ t.hits }}개</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% if heat.gap %}
+    <div class="heat-teaser">
+      <p class="k">AI별로 나누어 보니</p>
+      <p class="heat-teaser__n">‘{{ heat.gap.label }}’{{ heat.gap.josa }} {{ heat.gap.best.short }} 답에서 {{ heat.gap.best.pct }}%, {{ heat.gap.worst.short }} 답에서 {{ heat.gap.worst.pct }}%였습니다.</p>
+      <p class="heat-teaser__c">말 {{ heat.n }}개를 모두 더하면 가장 잘 듣는 AI는 <b>{{ heat.best.name }}</b>({{ heat.best.pct }}%), 가장 많이 흘려듣는 AI는 <b>{{ heat.hardest.name }}</b>({{ heat.hardest.pct }}%)입니다.</p>
+      <p class="more"><a href="{{ heat.url }}">AI {{ heat.panel }}곳 × 말 {{ heat.n }}개 누락률 히트맵 보기</a></p>
+    </div>
+    {% endif %}
+  </section>
+
   <section class="section" id="mine-s" aria-labelledby="mine-t">
-    <h2 class="h2" id="mine-t">내 질문 고치기</h2>
+    <p class="eyebrow">질문 점수 진단기</p>
+    <h2 class="h2" id="mine-t">내 질문, AI가 들을까요?</h2>
+    <p class="lead">질문을 넣으면 붙인 말을 찾아, GenRank.com 실측으로 그 말이 답에 얼마나 담겼는지 점수로 보여 드립니다. 점수가 낮으면 질문 끝에 붙일 한마디로 고친 질문을 만들어 드립니다.</p>
     <form class="mine" data-mine>
       <label class="k" for="mine">AI에게 하려던 질문</label>
-      <div class="mine__row"><input id="mine" type="text" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="가성비 좋은 김치냉장고 추천해 줘"><button class="btn btn--ink">고치기</button></div>
+      <div class="mine__row"><input id="mine" type="text" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="가성비 좋은 김치냉장고 추천해 줘"><button class="btn btn--ink">점수 보기</button></div>
       <div data-mine-out role="status" aria-live="polite"></div>
     </form>
   </section>
 
   {% with sample = b.sample, ask = b.v.ask %}{% include "_check.html" %}{% endwith %}
+
+  <section class="section" id="search-s" aria-labelledby="search-t">
+    <div class="sec-head">
+      <h2 class="h2" id="search-t">질문 · 이름 · 붙이는 말 찾기</h2>
+      <span class="k">질문 {{ '{:,}'.format(stats.questions) }} · 이름 {{ '{:,}'.format(stats.names) }} · 말 {{ stats.words }}</span>
+    </div>
+    <form class="mine" data-search>
+      <label class="k" for="search">찾을 말</label>
+      <div class="mine__row"><input id="search" type="search" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="예: 공기청정기, 레고, 가성비"><button class="btn">찾기</button></div>
+    </form>
+    <div data-search-out role="status" aria-live="polite"></div>
+  </section>
 
   <section class="section" aria-labelledby="miss-t">
     <h2 class="h2" id="miss-t">{{ finding.title }}</h2>
@@ -45,7 +85,7 @@
       <li><a href="{{ w.url }}"><b>{{ w.label }}</b><span>{{ w.line }}</span></a></li>
       {% endfor %}
     </ol>
-    <p class="more"><a href="{{ base }}/words/">붙이는 말 {{ stats.words }}개 모두 보기</a></p>
+    <p class="more"><a href="{{ base }}/words/">붙이는 말 {{ stats.words }}개 모두 보기</a> · <a href="{{ heat.url }}">AI별 누락률 히트맵</a></p>
     {% with src_url = "https://www.genrank.com/ko-kr" %}{% include "_src.html" %}{% endwith %}
   </section>
 
@@ -88,7 +128,13 @@
   <p class="dic"><b>말끝</b> [말ː끋] <i>명사</i></p>
   <ol class="dic__d"><li>말의 맨 끝.</li><li>AI에게 물은 뒤 한마디 더 붙이는 자리.</li></ol>
   <p>질문 {{ '{:,}'.format(stats.questions) }}개, 답 {{ '{:,}'.format(stats.answers) }}개를 읽고 셌습니다. 다음 측정은 {{ meta.next_week }}입니다.</p>
-  <p><a href="{{ base }}/about/">세는 법</a></p>
+  <div class="srcbox">
+    <p class="k">이 자료의 출처</p>
+    <p><b>GenRank.com</b>이 측정 주 {{ meta.week_label }}({{ meta.week_start }} 측정)에 AI {{ meta.panel|length }}곳에 물은 답을 말끝이 읽고 셌습니다.</p>
+    <p><a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com 한국 지수 ↗</a> · <a href="{{ base }}/about/">세는 법</a></p>
+    <p class="k">협찬·광고 없음</p>
+  </div>
+  <p><a href="{{ base }}/heatmap/">AI {{ meta.panel|length }}곳 누락률 히트맵 →</a></p>
 </aside>
 </div>
 {% endblock %}

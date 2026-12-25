@@ -116,47 +116,67 @@ def rule_mark(cid: str) -> str:
 
 
 def counted_before(folder: str) -> dict:
-    """저장소에 남긴 지난 측정의 센 수. {(질문, 주, 검사): (들은 수, 답 수)}
+    """저장소에 남긴 지난 측정의 센 수. {(질문, 주, 검사): (들은 수, 답 수, {AI: [들은 수, 답 수]})}
     GitHub Actions 처럼 받은 원문이 없는 곳에서도 지난 3주를 다시 받지 않고 이어 세려고 쓴다."""
     out = {}
     for p in sorted(glob.glob(os.path.join(folder, "????-??-??.json"))):
         h = read_json(p, {}) or {}
         good = {c for c, mark in h.get("rules", {}).items() if c in W.CHECKS and mark == rule_mark(c)}
+        panel = h.get("panel") or []
         for slug, q in h.get("questions", {}).items():
             for wk, checks in q.get("weeks", {}).items():
                 for cid, (hit, n) in checks.items():
-                    if cid in good and n >= out.get((slug, wk, cid), (0, 0))[1]:
-                        out[(slug, wk, cid)] = (hit, n)
+                    if cid in good and n >= (out.get((slug, wk, cid)) or (0, 0, {}))[1]:
+                        arr = ((q.get("models") or {}).get(wk) or {}).get(cid) or []
+                        mm = {name: [int(pair[0]), int(pair[1])] for name, pair in zip(panel, arr) if pair and pair[1]}
+                        out[(slug, wk, cid)] = (hit, n, mm)
     return out
 
 
 def run_check(cid: str, answers: list[dict], before: dict) -> dict:
-    """before: {주: (들은 수, 답 수)} 원문 없이 센 수만 남아 있는 지난 주차"""
-    hits, quotes, sample, by_week = 0, [], None, {}
+    """before: {주: (들은 수, 답 수, {AI: [들은 수, 답 수]})} 원문 없이 센 수만 남아 있는 지난 주차"""
+    hits, quotes, sample, by_week, by_model, model_weeks = 0, [], None, {}, {}, {}
     for a in answers:
         ok, piece = W.heard(cid, a["text"])
         wk = by_week.setdefault(a["week"], [0, 0])
         wk[1] += 1
+        name = a["model"]
+        bm = by_model.setdefault(name, [0, 0])
+        bm[1] += 1
         if ok:
             hits += 1
             wk[0] += 1
-            if len(quotes) < 4 and a["model"] not in {q["model"] for q in quotes}:
-                quotes.append({"model": a["model"], "week": a["week"], "text": piece})
+            bm[0] += 1
+            if len(quotes) < 4 and name not in {q["model"] for q in quotes}:
+                quotes.append({"model": name, "week": a["week"], "text": piece})
         else:
             t = W.clean_answer(a["text"])
             if len(t) >= 60 and (sample is None or (len(t) < sample["len"] and sample["len"] > TRY_CHARS)):
-                sample = {"model": a["model"], "week": a["week"], "len": len(t),
+                sample = {"model": name, "week": a["week"], "len": len(t),
                           "text": t[:TRY_CHARS] + ("…" if len(t) > TRY_CHARS else "")}
+        wm = model_weeks.setdefault(a["week"], {}).setdefault(name, [0, 0])
+        wm[1] += 1
+        if ok:
+            wm[0] += 1
     if sample:
         sample.pop("len")
-    for wk, (h, n) in before.items():
+    for wk, (h, n, mm) in before.items():
         if wk not in by_week and n:
             by_week[wk] = [h, n]
             hits += h
+            for name, (mh, mn) in (mm or {}).items():
+                bm = by_model.setdefault(name, [0, 0])
+                bm[0] += mh
+                bm[1] += mn
+                wm = model_weeks.setdefault(wk, {}).setdefault(name, [0, 0])
+                wm[0] += mh
+                wm[1] += mn
     total = sum(n for _, n in by_week.values())
     state = "none" if not total else ("heard" if hits / total >= HEARD_LINE else "missed")
     return {"check": cid, "hits": hits, "total": total, "state": state, "quotes": quotes, "sample": sample,
-            "weeks": [{"week": w, "hits": h, "total": n} for w, (h, n) in sorted(by_week.items(), reverse=True)]}
+            "weeks": [{"week": w, "hits": h, "total": n} for w, (h, n) in sorted(by_week.items(), reverse=True)],
+            "models": {k: v for k, v in by_model.items() if v[1] and k},
+            "week_models": {w: {k: v for k, v in rows.items() if v[1] and k} for w, rows in model_weeks.items() if any(v[1] for v in rows.values())}}
 
 
 def pick_leaf(result: dict, cats: dict) -> str:
@@ -181,6 +201,9 @@ def normalize(raw_dir: str, source: str = "live", history: str = "") -> dict:
     old = counted_before(history) if history else {}
     back = [(date.fromisoformat(week) - timedelta(days=7 * k)).isoformat() for k in (1, 2, 3)]
     questions, dropped, seen = {}, 0, set()
+    hist_models = {}                       # {(질문, 주, 검사): [AI 순서대로 [들은 수, 답 수]]} → data/history 에 남긴다
+    panel = [m.get("name") or m["model_id"] for m in models]
+    panel_set = set(panel)
     for slug in fm.get("slugs") or list(results):
         res = results.get(slug)
         if not res or slug in skip.get("questions", []):
@@ -204,7 +227,12 @@ def normalize(raw_dir: str, source: str = "live", history: str = "") -> dict:
         for wid in W.match_words(text):
             cid = W.check_id(wid, kind)
             if cid:
-                asks.append({"word": wid, "span": list(W.word_span(text, wid)), **run_check(cid, answers, {w: old[(slug, w, cid)] for w in back if (slug, w, cid) in old})})
+                got = run_check(cid, answers, {w: old[(slug, w, cid)] for w in back if (slug, w, cid) in old})
+                got["models"] = {k: v for k, v in got["models"].items() if k in panel_set}
+                wm = got.pop("week_models", {})
+                for wk, mm in wm.items():
+                    hist_models[(slug, wk, cid)] = [[mm.get(name, [0, 0])[0], mm.get(name, [0, 0])[1]] for name in panel]
+                asks.append({"word": wid, "span": list(W.word_span(text, wid)), **got})
         if not asks:
             dropped += 1
             continue
@@ -217,7 +245,7 @@ def normalize(raw_dir: str, source: str = "live", history: str = "") -> dict:
     if not questions:
         raise SystemExit("화면에 쓸 질문이 없습니다.")
 
-    # 말마다 모아 세기
+    # 말마다 모아 세기 (검사마다 AI별로도 모은다)
     words_out = []
     for w in W.WORDS:
         rows, hits, total, checks = [], 0, 0, {}
@@ -227,10 +255,14 @@ def normalize(raw_dir: str, source: str = "live", history: str = "") -> dict:
                     rows.append(q["slug"])
                     hits += a["hits"]
                     total += a["total"]
-                    c = checks.setdefault(a["check"], {"check": a["check"], "questions": 0, "hits": 0, "total": 0})
+                    c = checks.setdefault(a["check"], {"check": a["check"], "questions": 0, "hits": 0, "total": 0, "models": {}})
                     c["questions"] += 1
                     c["hits"] += a["hits"]
                     c["total"] += a["total"]
+                    for name, (mh, mn) in (a.get("models") or {}).items():
+                        m = c["models"].setdefault(name, [0, 0])
+                        m[0] += mh
+                        m[1] += mn
         if rows:
             rows.sort(key=lambda s: (-questions[s]["score"], s))
             words_out.append({"id": w["id"], "label": w["label"], "gloss": w["gloss"], "questions": rows, "hits": hits, "total": total,
@@ -297,21 +329,26 @@ def normalize(raw_dir: str, source: str = "live", history: str = "") -> dict:
         "stats": {"questions": len(questions), "answers": sum(q["answers"] for q in questions.values()), "categories": len(cats_out),
                   "words": len(words_out), "names": len(names), "pairs": len(pairs)},
         "words": words_out, "questions": questions, "categories": cats_out, "pairs": pairs, "names": names,
+        "_history_models": hist_models,
     }
     return snap
 
 
-def add_history(snap: dict, folder: str):
+def add_history(snap: dict, folder: str, hist_models: dict | None = None):
     """질문마다 이름과 주별로 센 수만 남긴다. 지난주와 견주고, 다음 주에 이어 셀 때 쓴다."""
+    hist_models = hist_models or {}
     compact = {}
     for s, q in snap["questions"].items():
-        weeks = {}
+        weeks, models = {}, {}
         for a in q["asks"]:
             for w in a["weeks"]:
                 weeks.setdefault(w["week"], {})[a["check"]] = [w["hits"], w["total"]]
-        compact[s] = {"n": q["top"][0]["name"], "m": q["top"][0]["mentions"], "weeks": weeks}
+                mm = hist_models.get((s, w["week"], a["check"]))
+                if mm and any(n for _, n in mm):
+                    models.setdefault(w["week"], {})[a["check"]] = mm
+        compact[s] = {"n": q["top"][0]["name"], "m": q["top"][0]["mentions"], "weeks": weeks, "models": models}
     dump(os.path.join(folder, snap["meta"]["week_start"] + ".json"),
-         {"week_start": snap["meta"]["week_start"], "week_label": snap["meta"]["week_label"],
+         {"week_start": snap["meta"]["week_start"], "week_label": snap["meta"]["week_label"], "panel": snap["meta"]["panel"],
           "rules": {c: rule_mark(c) for c in W.CHECKS}, "questions": compact}, indent=None)
 
 
@@ -354,9 +391,10 @@ def main(argv=None) -> int:
             return 1
         raw = os.path.join(CACHE, week)
     snap = normalize(raw, "fixture" if args.fixture else "live", "" if args.fixture else HISTORY)
+    hist_models = snap.pop("_history_models", {})
     dump(args.out, snap)
     if not args.fixture:
-        add_history(snap, HISTORY)
+        add_history(snap, HISTORY, hist_models)
     s = snap["stats"]
     print(f"[정리] {snap['meta']['week_label']}주: 질문 {s['questions']}개, 답변 {s['answers']}개, 말 {s['words']}개, 짝 {s['pairs']}개 → {os.path.relpath(args.out, ROOT)}")
     return 0

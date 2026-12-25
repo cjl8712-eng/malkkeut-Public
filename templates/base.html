@@ -29,6 +29,7 @@
   <a class="brand" href="{{ base }}/" aria-label="말끝 첫 화면">말끝<i></i></a>
   <nav class="top__nav" aria-label="주요 메뉴">
     <a href="{{ base }}/words/">붙이는 말</a>
+    <a href="{{ base }}/heatmap/">히트맵</a>
     <a href="{{ base }}/#check">답 검사</a>
     <a href="{{ base }}/about/">세는 법</a>
   </nav>
@@ -43,9 +44,9 @@
 </main>
 <footer class="foot">
   <div class="foot__in">
-    <p class="foot__src"><b>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></b> API v2 · 측정 주 {{ meta.week_label }}({{ meta.week_start }} 측정)</p>
+    <p class="foot__src"><b>출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a></b> API v2 · 측정 주 {{ meta.week_label }}({{ meta.week_start }} 측정) · 협찬·광고 없음</p>
     <p>AI 답변에 이름이 나온 횟수를 센 것이며 품질이나 판매 순위가 아닙니다. 말끝은 어떤 이름도 추천하거나 보증하지 않습니다.</p>
-    <p class="foot__nav"><a href="{{ base }}/">첫 화면</a><a href="{{ base }}/words/">붙이는 말</a><a href="{{ base }}/about/">세는 법과 쓴 도구</a>{% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener">GitHub</a>{% endif %}</p>
+    <p class="foot__nav"><a href="{{ base }}/">첫 화면</a><a href="{{ base }}/words/">붙이는 말</a><a href="{{ base }}/heatmap/">누락률 히트맵</a><a href="{{ base }}/about/">세는 법과 쓴 도구</a>{% if repo_url %}<a href="{{ repo_url }}" target="_blank" rel="noopener">GitHub</a>{% endif %}</p>
   </div>
 </footer>
 <script>window.__MK_BASE__ = {{ base|tojson }};</script>
